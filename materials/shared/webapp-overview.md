@@ -26,7 +26,7 @@ The TPC-C schema includes these main tables:
 
 ## Your Implementation
 
-Implement these methods in your connector:
+Database connector methods:
 
 1. **`__init__()`** - Initialize database connection
 2. **`test_connection()`** - Test database connectivity

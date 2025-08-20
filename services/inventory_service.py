@@ -42,29 +42,6 @@ class InventoryService:
             logger.error(f"Get inventory service error: {str(e)}")
             return []
 
-    # def get_inventory_paginated(
-    #     self,
-    #     warehouse_id: Optional[int] = None,
-    #     low_stock_threshold: int = 10,
-    #     item_search: Optional[str] = None,
-    #     limit: int = 100,
-    #     offset: int = 0,
-    # ) -> Dict[str, Any]:
-    #     """Get inventory data with pagination"""
-    #     try:
-    #         return self.db.get_inventory_paginated(
-    #             warehouse_id, low_stock_threshold, item_search, limit, offset
-    #         )
-    #     except Exception as e:
-    #         logger.error(f"Get inventory paginated service error: {str(e)}")
-    #         return {
-    #             "inventory": [],
-    #             "total_count": 0,
-    #             "limit": limit,
-    #             "offset": offset,
-    #             "has_next": False,
-    #             "has_prev": False,
-    #         }
 
     def get_inventory_paginated(
         self,
@@ -74,7 +51,54 @@ class InventoryService:
         limit: int = 100,
         offset: int = 0,
     ) -> Dict[str, Any]:
-        """Get inventory data with pagination, using field names the template expects."""
+        """
+        Retrieve paginated inventory data with optional filters.
+
+        Queries the TPCC `stock`, `item`, and `warehouse` tables to return inventory
+        rows matching specified conditions. Results include pagination metadata and
+        fields formatted for template compatibility.
+
+        Args:
+            warehouse_id (Optional[int]): Filter inventory by warehouse ID.
+            low_stock_threshold (int): Return only items with quantity below this value.
+                Defaults to 10.
+            item_search (Optional[str]): Case-insensitive search string applied to
+                item name (`i_name`) or item data (`i_data`).
+            limit (int): Maximum number of rows per page (1–1000). Defaults to 100.
+            offset (int): Number of rows to skip for pagination. Defaults to 0.
+
+        Returns:
+            Dict[str, Any]: A dictionary containing:
+                - success (bool): True if query executed successfully.
+                - error (str, optional): Error message if the query fails.
+                - inventory (List[Dict]): List of inventory rows with keys:
+                    s_i_id, i_name, i_data, s_w_id, w_name, s_quantity,
+                    i_price, s_ytd, s_order_cnt.
+                - total_count (int): Total number of rows matching the filters.
+                - limit (int): Page size used.
+                - offset (int): Starting offset.
+                - has_next (bool): True if additional pages are available.
+                - has_prev (bool): True if a previous page exists.
+
+        Notes:
+            - `limit` is normalized to [1, 1000].
+            - `offset` is normalized to ≥ 0.
+            - `low_stock_threshold` is normalized to ≥ 0.
+            - Results are ordered by `s_quantity ASC, i_name ASC`.
+            - On error, returns an empty result set with error details.
+
+        Example:
+            >>> svc.get_inventory_paginated(warehouse_id=1, item_search="widget", limit=5)
+            {
+                "success": True,
+                "inventory": [...],
+                "total_count": 42,
+                "limit": 5,
+                "offset": 0,
+                "has_next": True,
+                "has_prev": False
+            }
+        """
         # normalize
         try:
             limit = max(1, min(int(limit), 1000))

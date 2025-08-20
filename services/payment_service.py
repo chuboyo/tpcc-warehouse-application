@@ -44,29 +44,7 @@ class PaymentService:
             logger.error(f"Get payment history service error: {str(e)}")
             return []
 
-    # def get_payment_history_paginated(
-    #     self,
-    #     warehouse_id: Optional[int] = None,
-    #     district_id: Optional[int] = None,
-    #     customer_id: Optional[int] = None,
-    #     limit: int = 50,
-    #     offset: int = 0,
-    # ) -> Dict[str, Any]:
-    #     """Get payment history with pagination"""
-    #     try:
-    #         return self.db.get_payment_history_paginated(
-    #             warehouse_id, district_id, customer_id, limit, offset
-    #         )
-    #     except Exception as e:
-    #         logger.error(f"Get payment history paginated service error: {str(e)}")
-    #         return {
-    #             "payments": [],
-    #             "total_count": 0,
-    #             "limit": limit,
-    #             "offset": offset,
-    #             "has_next": False,
-    #             "has_prev": False,
-    #         }
+    
     def get_payment_history_paginated(
         self,
         warehouse_id: Optional[int] = None,
@@ -75,7 +53,51 @@ class PaymentService:
         limit: int = 50,
         offset: int = 0,
     ) -> Dict[str, Any]:
-        """Get payment history with pagination (DSQL-friendly, matches template fields)."""
+        """
+        Retrieve a paginated list of customer payment history records with optional filters.
+
+        This method queries the TPCC `history` table (joined with `customer`) to
+        return payment history entries, filtered by warehouse, district, or customer.
+        Results include total count and pagination metadata, with payment rows
+        ordered by date (most recent first).
+
+        Args:
+            warehouse_id (Optional[int]): Filter by warehouse ID (h_c_w_id).
+            district_id (Optional[int]): Filter by district ID (h_c_d_id).
+            customer_id (Optional[int]): Filter by customer ID (h_c_id).
+            limit (int): Maximum results per page (1–1000). Defaults to 50.
+            offset (int): Number of records to skip (for pagination). Defaults to 0.
+
+        Returns:
+            Dict[str, Any]: A dictionary with:
+                - success (bool): True if the query succeeds.
+                - error (str, optional): Error message if the query fails.
+                - payments (List[Dict]): List of payment records with fields:
+                    h_date, h_amount, h_data, h_c_id, h_c_w_id, h_c_d_id,
+                    c_first, c_middle, c_last.
+                - total_count (int): Total number of matching records.
+                - limit (int): Page size used for this query.
+                - offset (int): Starting offset.
+                - has_next (bool): True if additional pages exist.
+                - has_prev (bool): True if a previous page exists.
+
+        Notes:
+            - Pagination values are normalized: `limit` is capped at 1000,
+            and `offset` is set to 0 or higher.
+            - On error, returns an empty result set with error details.
+
+        Example:
+            >>> svc.get_payment_history_paginated(warehouse_id=1, customer_id=42, limit=10, offset=0)
+            {
+                "success": True,
+                "payments": [...],
+                "total_count": 25,
+                "limit": 10,
+                "offset": 0,
+                "has_next": True,
+                "has_prev": False
+            }
+        """
         # Normalize pagination
         try:
             limit = max(1, min(int(limit), 1000))

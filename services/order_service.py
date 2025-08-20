@@ -90,35 +90,6 @@ class OrderService:
             logger.error(f"Delivery service error: {str(e)}")
             return {"success": False, "error": str(e)}
 
-    # def get_orders(
-    #     self,
-    #     warehouse_id: Optional[int] = None,
-    #     district_id: Optional[int] = None,
-    #     customer_id: Optional[int] = None,
-    #     status: Optional[str] = None,
-    #     limit: int = 50,
-    #     offset: int = 0,
-    # ) -> Dict[str, Any]:
-    #     """Get orders with optional filters and pagination"""
-    #     try:
-    #         return self.db.get_orders(
-    #             warehouse_id=warehouse_id,
-    #             district_id=district_id,
-    #             customer_id=customer_id,
-    #             status=status,
-    #             limit=limit,
-    #             offset=offset,
-    #         )
-    #     except Exception as e:
-    #         logger.error(f"Get orders service error: {str(e)}")
-    #         return {
-    #             "orders": [],
-    #             "total_count": 0,
-    #             "limit": limit,
-    #             "offset": offset,
-    #             "has_next": False,
-    #             "has_prev": False,
-    #         }
     def get_orders(
         self,
         warehouse_id: Optional[int] = None,
@@ -128,7 +99,56 @@ class OrderService:
         limit: int = 50,
         offset: int = 0,
     ) -> Dict[str, Any]:
-        """Get orders with optional filters and pagination (DSQL/connector friendly)."""
+        """
+        Retrieve orders with optional filters and pagination.
+
+        This method queries the TPCC schema to return customer orders, filtered by
+        warehouse, district, customer, and/or order status. Results include both a
+        total count and a page of order rows with customer details. Pagination is
+        normalized to a minimum of 1 and a maximum of 1000 rows per page.
+
+        Status values:
+            - "new"/"pending": order exists in `tpcc.new_order` (undelivered).
+            - "delivered"/"closed"/"fulfilled": order does not exist in `tpcc.new_order`.
+
+        Args:
+            warehouse_id (Optional[int]): Filter by warehouse ID.
+            district_id (Optional[int]): Filter by district ID.
+            customer_id (Optional[int]): Filter by customer ID.
+            status (Optional[str]): Filter by order status ("new", "delivered", etc.).
+            limit (int): Max number of results per page (1–1000). Defaults to 50.
+            offset (int): Number of results to skip for pagination. Defaults to 0.
+
+        Returns:
+            Dict[str, Any]: A dictionary containing:
+                - success (bool): Whether the query succeeded.
+                - error (str, optional): Error message if query fails.
+                - orders (List[Dict]): List of order rows with fields:
+                    o_id, o_w_id, o_d_id, o_c_id, o_entry_d, o_carrier_id,
+                    o_ol_cnt, c_first, c_middle, c_last, status.
+                - total_count (int): Total number of matching orders.
+                - limit (int): Page size used.
+                - offset (int): Starting offset for the page.
+                - has_next (bool): True if additional pages exist.
+                - has_prev (bool): True if a previous page exists.
+
+        Notes:
+            - Uses EXISTS/NOT EXISTS to determine order status.
+            - Rolls back transactions automatically on error.
+            - Returns an empty page with error information if query execution fails.
+
+        Example:
+            >>> svc.get_orders(warehouse_id=1, status="new", limit=10, offset=0)
+            {
+                "success": True,
+                "orders": [...],
+                "total_count": 45,
+                "limit": 10,
+                "offset": 0,
+                "has_next": True,
+                "has_prev": False
+            }
+        """
 
         # Normalize pagination
         try:
